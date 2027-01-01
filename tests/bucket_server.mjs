@@ -1,6 +1,6 @@
 // Serves the app and a local stand-in for the bucket, on two origins so that CORS applies.
 // Usage: node bucket_server.mjs <app port> <bucket port>
-// POST /__control {"offline": bool, "version": string} changes the behaviour.
+// POST /__control {"offline": bool, "version": string, "remove": object name} changes the behaviour.
 // GET /__state returns the requests and the objects.
 
 import { createHash, createHmac } from 'node:crypto';
@@ -85,6 +85,7 @@ createServer(async (request, response) => {
     offline = change.offline ?? offline;
     version = change.version ?? version;
     if (change.clearRequests) requests = [];
+    if (change.remove) objects.delete(change.remove);
     return response.end();
   }
   if (url.pathname === '/__state') {

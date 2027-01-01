@@ -37,6 +37,20 @@ export function toTimestamp(date) {
 }
 
 /**
+ * Makes the draft continue the revision that was made from it. Without this, more text in the draft becomes a
+ * second entry, or the revision looks like a newer text of another device.
+ *
+ * @param {string} draftKey
+ * @param {Revision} revision
+ * @returns {import('./types.js').DraftChange}
+ */
+const continueRevision = (draftKey, { entryId, revisionId }) => (draft) => {
+  // A new-entry draft without the entry id was cleared after the save started, so its text is another entry.
+  const belongsToEntry = draftKey === entryId || draft?.entryId === entryId;
+  return draft && belongsToEntry ? { ...draft, entryId, openedRevisionIds: [revisionId] } : draft;
+};
+
+/**
  * @param {object} options
  * @param {Bucket} options.bucket
  * @param {Storage} options.storage
@@ -56,10 +70,11 @@ export function createDiary({
     } catch (error) {
       throw new UnconfirmedError('The bucket did not confirm the upload.', { cause: error });
     }
-    const draft = pending.draftKey === null ? undefined : { key: pending.draftKey, text: pending.revisions[0].text };
-    await storage.applyChange({
-      revisions: pending.revisions, deviceId, number: pending.number, clearPending: true, savedDraft: draft,
-    });
+    const { draftKey, revisions, number } = pending;
+    const savedDraft = draftKey === null ? undefined : { key: draftKey, text: revisions[0].text };
+    await storage.applyChange({ revisions, deviceId, number, clearPending: true, savedDraft });
+    // The user can clear the draft of an update and type again during the upload.
+    if (draftKey !== null) await storage.updateDraft(draftKey, continueRevision(draftKey, revisions[0]));
   }
 
   /**
@@ -71,7 +86,9 @@ export function createDiary({
     const objectName = changeName(deviceId, number);
     const bytes = await encrypt(dataKey, objectName, { version: 1, revisions });
     const pending = { objectName, bytes, number, revisions, draftKey };
-    await storage.setPending(pending);
+    await storage.setPending(pending, draftKey === null
+      ? (draft) => draft
+      : continueRevision(draftKey, revisions[0]));
     await uploadPending(pending);
   }
 
@@ -123,21 +140,25 @@ export function createDiary({
    *
    * @param {string} draftKey 'new' or an entry id.
    * @param {string} text
-   * @param {string[]} openedRevisionIds
+   * @param {string[]} openedRevisionIds Used only if there is no draft yet.
    */
   async function keepDraft(draftKey, text, openedRevisionIds) {
-    if (text === '') {
-      await storage.deleteDraft(draftKey);
-      return;
-    }
-    const existing = await storage.getDraft(draftKey);
-    // A new-entry view does not know the revisions of an entry that its draft continues.
-    const opened = openedRevisionIds.length > 0 ? openedRevisionIds : existing?.openedRevisionIds ?? [];
-    await storage.setDraft(draftKey, { ...existing, text, openedRevisionIds: opened });
+    await storage.updateDraft(draftKey, (draft) =>
+      (text === '' ? undefined : { openedRevisionIds, ...draft, text }));
   }
 
   return {
     keepDraft,
+
+    /**
+     * Records that the user saw the newer text, so the next save of the draft replaces it.
+     *
+     * @param {string} draftKey
+     * @param {string[]} revisionIds
+     */
+    async acceptNewerText(draftKey, revisionIds) {
+      await storage.updateDraft(draftKey, (draft) => draft && { ...draft, openedRevisionIds: revisionIds });
+    },
 
     pull: () => lock(pullChanges),
 
@@ -147,30 +168,26 @@ export function createDiary({
      * @param {object} edit
      * @param {string} edit.draftKey 'new' or an entry id.
      * @param {string} edit.text
-     * @param {string[]} [edit.openedRevisionIds]
-     * @returns {Promise<{ entryId: string }>}
+     * @param {string[]} [edit.openedRevisionIds] Used only if there is no draft yet.
+     * @returns {Promise<{ entryId: string, problems: string[] }>} The problems of the pull before the upload.
      */
     save: ({ draftKey, text, openedRevisionIds = [] }) => lock(async () => {
       await keepDraft(draftKey, text, openedRevisionIds);
-      let entryId = draftKey === 'new' ? (await storage.getDraft(draftKey))?.entryId : draftKey;
-      let opened = (await storage.getDraft(draftKey))?.openedRevisionIds ?? openedRevisionIds;
-
       const pending = await storage.getPending();
       if (pending) {
         await uploadPending(pending);
-        if (pending.draftKey === draftKey) {
-          const saved = pending.revisions[0];
-          if (saved.text === text) return { entryId: saved.entryId };
-          // The new text replaces the confirmed one, so a lost response makes no second entry.
-          entryId = saved.entryId;
-          opened = [saved.revisionId];
-          await storage.setDraft(draftKey, { text, entryId, openedRevisionIds: opened });
-        }
+        const saved = pending.revisions[0];
+        if (pending.draftKey === draftKey && saved.text === text) return { entryId: saved.entryId, problems: [] };
       }
 
-      await pullChanges();
+      const newEntryId = draftKey === 'new' ? randomId() : draftKey;
+      const draft = await storage.updateDraft(draftKey, (current) => current && { entryId: newEntryId, ...current });
+      const entryId = draft?.entryId ?? newEntryId;
+      const opened = draft?.openedRevisionIds ?? openedRevisionIds;
 
-      const entry = entryId ? await storage.getEntry(entryId) : undefined;
+      const { problems } = await pullChanges();
+
+      const entry = await storage.getEntry(entryId);
       if (entry && entry.heads.some((head) => !opened.includes(head.revisionId))) {
         throw new NewerTextError(entry);
       }
@@ -178,7 +195,7 @@ export function createDiary({
       /** @type {Revision} */
       const revision = {
         version: 1,
-        entryId: entryId ?? randomId(),
+        entryId,
         revisionId: randomId(),
         previousRevisionIds: entry ? entry.heads.map((head) => head.revisionId) : [],
         createdAt: entry?.heads[0].createdAt ?? time,
@@ -186,7 +203,7 @@ export function createDiary({
         text,
       };
       await uploadChange([revision], draftKey);
-      return { entryId: revision.entryId };
+      return { entryId, problems };
     }),
 
     /**

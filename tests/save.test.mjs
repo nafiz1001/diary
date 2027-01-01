@@ -85,10 +85,9 @@ test('an update stops when another device has a newer text', async () => {
   assert.equal(error.entry.heads[0].text, 'invented on the phone');
   assert.equal((await linux.storage.getDraft(entryId)).text, 'invented on linux');
 
-  await linux.save({
-    draftKey: entryId, text: 'invented merged',
-    openedRevisionIds: error.entry.heads.map((head) => head.revisionId),
-  });
+  await assert.rejects(linux.save({ draftKey: entryId, text: 'invented merged' }), NewerTextError);
+  await linux.acceptNewerText(entryId, error.entry.heads.map((head) => head.revisionId));
+  await linux.save({ draftKey: entryId, text: 'invented merged' });
   await phone.pull();
   assert.deepEqual(await phone.texts(), [['invented merged']]);
 });
@@ -100,4 +99,54 @@ test('two saves at the same time use two sequence numbers', async () => {
     linux.save({ draftKey: 'other', text: 'invented two' }),
   ]);
   assert.deepEqual(bucket.puts, ['changes/linux/00000001', 'changes/linux/00000002']);
+});
+
+const headIds = async (device, entryId) =>
+  (await device.storage.getEntry(entryId)).heads.map((head) => head.revisionId);
+
+test('a corrected draft stays linked when the save of another entry confirms its first text', async () => {
+  const { bucket, linux } = setup();
+  const { entryId: other } = await linux.save({ draftKey: 'new', text: 'invented other' });
+  bucket.loseNextResponse = true;
+  await assert.rejects(linux.save({ draftKey: 'new', text: 'invented tpyo' }), UnconfirmedError);
+  await linux.keepDraft('new', 'invented typo', []);
+  await linux.save({
+    draftKey: other, text: 'invented other, updated', openedRevisionIds: await headIds(linux, other),
+  });
+  await linux.save({ draftKey: 'new', text: 'invented typo' });
+  assert.deepEqual(await linux.texts(), [['invented other, updated'], ['invented typo']]);
+});
+
+test('text typed after the draft is cleared is a new entry, also after a lost response', async () => {
+  const { bucket, linux } = setup();
+  bucket.loseNextResponse = true;
+  await assert.rejects(linux.save({ draftKey: 'new', text: 'invented first' }), UnconfirmedError);
+  await linux.keepDraft('new', '', []);
+  await linux.keepDraft('new', 'invented unrelated', []);
+  await linux.save({ draftKey: 'new', text: 'invented unrelated' });
+  assert.deepEqual(await linux.texts(), [['invented first'], ['invented unrelated']]);
+});
+
+test('after a lost response the own text of this device is not a newer text', async () => {
+  const { bucket, linux } = setup();
+  const { entryId } = await linux.save({ draftKey: 'new', text: 'invented one' });
+  const openedRevisionIds = await headIds(linux, entryId);
+  bucket.loseNextResponse = true;
+  await assert.rejects(linux.save({ draftKey: entryId, text: 'invented two', openedRevisionIds }), UnconfirmedError);
+  const list = bucket.list;
+  bucket.list = async () => { throw new TypeError('offline'); };
+  await assert.rejects(linux.save({ draftKey: entryId, text: 'invented three', openedRevisionIds }), /offline/);
+  bucket.list = list;
+  // The page still has the revision ids from before the lost response.
+  await linux.save({ draftKey: entryId, text: 'invented three', openedRevisionIds });
+  assert.deepEqual(await linux.texts(), [['invented three']]);
+});
+
+test('a save reports the pull problems of other devices', async () => {
+  const { bucket, linux, phone } = setup();
+  await phone.save({ draftKey: 'new', text: 'invented on the phone' });
+  bucket.objects.get('changes/phone/00000001')[20] ^= 1;
+  const { problems } = await linux.save({ draftKey: 'new', text: 'invented on linux' });
+  assert.match(problems.join(), /cannot be decrypted/);
+  assert.deepEqual(await linux.texts(), [['invented on linux']]);
 });
