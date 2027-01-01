@@ -169,6 +169,7 @@ class BrowserTest(unittest.TestCase):
     def test_two_devices_offline_and_update(self):
         linux = self.device("linux")
         linux.set_up()
+        self.assertEqual(linux.find("app-version").text, "Version 1")
         phone = self.device("phone")
         phone.set_up()
 
@@ -235,6 +236,8 @@ class BrowserTest(unittest.TestCase):
         linux.driver.get("about:blank")
         linux.driver.get(self.address)
         linux.wait(lambda: linux.find("update-available").is_displayed())
+        # The footer shows the version that runs, not the version on the server.
+        self.assertEqual(linux.find("app-version").text, "Version 1")
         linux.driver.execute_script("window.beforeReload = true")
         linux.find("reload-button").click()
         linux.wait(
@@ -245,6 +248,9 @@ class BrowserTest(unittest.TestCase):
             == "Invented offline draft"
         )
         self.assertFalse(linux.find("update-available").is_displayed())
+        self.assertEqual(linux.find("app-version").text, "Version 2")
+        commit_link = linux.driver.find_element(By.CSS_SELECTOR, "#app-version a")
+        self.assertTrue(commit_link.get_attribute("href").endswith("/commit/2"))
         self.assertEqual(
             linux.driver.execute_script("return caches.keys()"), ["diary-app-2"]
         )

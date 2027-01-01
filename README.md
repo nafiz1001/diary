@@ -97,6 +97,10 @@ entries, so its protection is its disk encryption and screen lock.
 
 Push the change to `main`. When the app shows "Update available", select "Reload". The draft stays.
 
+The bottom of the page shows the commit hash of the version that runs, with a link to the commit. To find the latest
+published commit, open the newest successful "Publish the app" run on GitHub. The newest commit on `main` can be
+different, because a commit that does not change the app is not published.
+
 ## Backup
 
 Select Export, then the format `diary.json`, with no date. The file contains readable text, so keep it on an encrypted
