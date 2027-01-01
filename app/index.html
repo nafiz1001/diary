@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://s3.ca-east-006.backblazeb2.com; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#1f3a5f">
+  <title>Diary</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon_192.png">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <nav class="menu">
+    <ul>
+      <li><a href="#submission">Submission</a></li>
+      <li><a href="#viewer">Viewer</a></li>
+      <li><a href="#export">Export</a></li>
+      <li><a href="#setup">Setup</a></li>
+    </ul>
+  </nav>
+  <div id="update-available" hidden>Update available. <button id="reload-button">Reload</button></div>
+  <div><button id="sync-button">Sync</button> <span id="sync-status" role="status"></span></div>
+  <div id="submission-status" role="status"></div>
+
+  <main>
+    <section id="submission-view" hidden>
+      <form id="submission-form" class="submission-form">
+        <textarea id="submission-text" required aria-label="Entry text"></textarea>
+        <button id="submission-button">Submit</button>
+      </form>
+      <div id="other-texts"></div>
+    </section>
+
+    <section id="viewer-view" hidden>
+      <details>
+        <summary>Show Filters</summary>
+        <form id="filter-form">
+          <table>
+            <tr>
+              <td><label for="limit">Limit</label></td>
+              <td><input id="limit" type="number" min="0"></td>
+            </tr>
+            <tr>
+              <td><label for="offset">Offset</label></td>
+              <td><input id="offset" type="number" min="0"></td>
+            </tr>
+          </table>
+          <button>Submit</button>
+        </form>
+      </details>
+      <nav class="menu">
+        <ul id="newer-links">
+          <li><a id="latest-link">Latest</a></li>
+          <li><a id="previous-link">Prev</a></li>
+        </ul>
+      </nav>
+      <div id="total"></div>
+      <table id="viewer-table">
+        <thead>
+          <tr>
+            <th scope="col">Time</th>
+            <th scope="col">Note</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="viewer-rows"></tbody>
+      </table>
+      <nav class="menu">
+        <ul><li><a id="next-link">Next</a></li></ul>
+      </nav>
+    </section>
+
+    <section id="export-view" hidden>
+      <form id="export-form">
+        <table>
+          <tr>
+            <td><label for="created-since">Created since:</label></td>
+            <td><input id="created-since" type="date"></td>
+          </tr>
+          <tr>
+            <td><label for="order">Order:</label></td>
+            <td>
+              <select id="order">
+                <option value="ascending">Ascending</option>
+                <option value="descending">Descending</option>
+              </select>
+            </td>
+          </tr>
+          <tr>
+            <td><label for="format">Format:</label></td>
+            <td>
+              <select id="format">
+                <option value="markdown">diary.md</option>
+                <option value="tsv">diary.tsv</option>
+                <option value="json">diary.json</option>
+              </select>
+            </td>
+          </tr>
+        </table>
+        <button>Export</button>
+      </form>
+      <h2>Import</h2>
+      <form id="import-form">
+        <input id="import-file" type="file" accept="application/json,.json" required aria-label="JSON file">
+        <button id="import-button">Import</button>
+      </form>
+    </section>
+
+    <section id="setup-view" hidden>
+      <form id="setup-form" class="setup-form" autocomplete="off">
+        <label>Bucket name <input id="bucket-name" required autocomplete="off"></label>
+        <label>Key id <input id="key-id" required autocomplete="off"></label>
+        <label>Application key <input id="secret-key" type="password" required autocomplete="new-password"></label>
+        <label>Passphrase <input id="passphrase" type="password" required autocomplete="new-password"></label>
+        <label>Passphrase again
+          <input id="passphrase-again" type="password" required autocomplete="new-password"></label>
+        <button id="setup-button">Set up this device</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>
