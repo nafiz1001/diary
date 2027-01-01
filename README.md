@@ -75,9 +75,19 @@ backblaze-b2 account clear
 
 ## Publish
 
-1. On GitHub, open Settings, then Pages. Set the source to "GitHub Actions".
-2. Push to `main`. If `app/` changed, the workflow `publish_app.yml` runs all tests, then publishes only `app/`. If a
-   test fails, it publishes nothing.
+Set up the repository one time, in the GitHub settings:
+
+1. Under Pages, set the source to "GitHub Actions".
+2. Under General, select "Allow auto-merge".
+3. Under Rules, add an active branch ruleset for the default branch. Require the status check `test`. Do not require
+   `test / test`: it runs only after the merge, so a pull request that requires it never merges.
+
+Change `main` only through pull requests:
+
+1. Push a branch and open a pull request.
+2. Select "Enable auto-merge". GitHub merges the pull request when the tests pass.
+3. If `app/` changed, the workflow `publish_app.yml` runs all tests again, then publishes only `app/`. If a test fails,
+   it publishes nothing.
 
 ## Set up a device
 
@@ -95,7 +105,12 @@ entries, so its protection is its disk encryption and screen lock.
 
 ## Update
 
-Push the change to `main`. When the app shows "Update available", select "Reload". The draft stays.
+Merge a pull request with the change (see [Publish](#publish)). When the app shows "Update available", select "Reload".
+The draft stays.
+
+The bottom of the page shows the commit hash of the version that runs, with a link to the commit. To find the latest
+published commit, open the newest successful "Publish the app" run on GitHub. The newest commit on `main` can be
+different, because a commit that does not change the app is not published.
 
 ## Backup
 
