@@ -14,6 +14,22 @@ code and no database server.
   trusted sites there. A person who controls the GitHub account can change the app and capture the passphrase, so use
   two-factor authentication.
 
+## Data format
+
+| Object | Content |
+|---|---|
+| `key.json` | A list of unlock methods. The only type is `passphrase`: PBKDF2-SHA256 parameters, and the data key encrypted with AES-256-GCM |
+| `changes/<device id>/<number>` | One encrypted change. The number has 8 digits and increases by one for each change of that device |
+
+- `key.json` holds `salt`, `iv`, `wrappedDataKey` (all base64) and `iterations`.
+- A change object is a 12-byte IV, then the AES-256-GCM ciphertext. The additional authenticated data is the object name
+  in UTF-8.
+- The decrypted change is JSON: `{"version": 1, "revisions": [...]}`. Each revision has `version`, `entryId`,
+  `revisionId`, `previousRevisionIds`, `createdAt`, `changedAt` (both UTC) and `text`.
+- The current text of an entry is the revision that no other revision lists in `previousRevisionIds`. Two or more such
+  revisions are a conflict.
+- The app never edits or deletes a change object.
+
 ## Bucket
 
 Create the bucket in the B2 web console:
