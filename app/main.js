@@ -70,13 +70,14 @@ function otherTexts(revisions) {
 
 /** @param {string} entryId 'new' for a new entry. */
 async function showSubmission(entryId) {
-  draftKey = entryId;
   const entry = entryId === 'new' ? undefined : await storage.getEntry(entryId);
   const draft = await storage.getDraft(entryId);
   if (entryId !== 'new' && !entry) {
     location.hash = '#viewer';
     return;
   }
+  // Set together with the text, so that typing cannot store the text of one entry as the draft of another.
+  draftKey = entryId;
   openedRevisionIds = draft?.openedRevisionIds ?? entry?.heads.map((head) => head.revisionId) ?? [];
   submissionText.value = draft?.text ?? entry?.heads[0].text ?? '';
   submissionButton.textContent = entry ? 'Update' : 'Submit';
@@ -171,7 +172,7 @@ element('submission-form').addEventListener('submit', async (event) => {
   submissionButton.disabled = true;
   submissionStatus.textContent = 'Submitting...';
   try {
-    const { entryId } = await diary.save({ draftKey: key, text, openedRevisionIds });
+    const { entryId, problems } = await diary.save({ draftKey: key, text, openedRevisionIds });
     const entry = await storage.getEntry(entryId);
     if (draftKey === key) {
       openedRevisionIds = key === 'new' ? [] : entry?.heads.map((head) => head.revisionId) ?? [];
@@ -183,11 +184,22 @@ element('submission-form').addEventListener('submit', async (event) => {
       }
       element('other-texts').replaceChildren();
     }
-    submissionStatus.textContent = `Successfully ${verb[1]} entry.`;
+    submissionStatus.textContent = problems.length === 0
+      ? `Successfully ${verb[1]} entry.`
+      : `Saved, but a text of another device can be missing. ${problems.join(' ')}`;
   } catch (error) {
+    const draft = await storage.getDraft(key);
+    if (draftKey !== key) {
+      // The text area holds another entry now. The newer text stays unseen, so the next save stops again.
+      submissionStatus.textContent =
+        `The entry that you left is not confirmed. Its draft is kept. Open it and submit again. ${describe(error)}`;
+      return;
+    }
+    // The save can change the revisions that the draft continues.
+    openedRevisionIds = draft?.openedRevisionIds ?? openedRevisionIds;
     if (error instanceof NewerTextError) {
       openedRevisionIds = error.entry.heads.map((head) => head.revisionId);
-      await diary.keepDraft(key, submissionText.value, openedRevisionIds);
+      await diary.acceptNewerText(key, openedRevisionIds);
       element('other-texts').replaceChildren(...otherTexts(error.entry.heads));
       submissionStatus.textContent =
         `${error.message} Edit your text below so that it includes what you want, then submit again.`;
@@ -267,6 +279,11 @@ element('setup-form').addEventListener('submit', async (event) => {
     if (names.includes('key.json')) {
       keyFile = JSON.parse(new TextDecoder().decode(await bucket.get('key.json')));
     } else {
+      // With a second data key, the new devices and the old ones cannot read each other's changes.
+      const { prefixes } = await bucket.list({ prefix: 'changes/', delimiter: '/' });
+      if (prefixes.length > 0) {
+        throw new Error('The bucket has changes but no key.json. Restore the old version of key.json first.');
+      }
       keyFile = await createKeyFile(passphrase);
       await bucket.put('key.json', new TextEncoder().encode(JSON.stringify(keyFile)));
     }
@@ -279,7 +296,9 @@ element('setup-form').addEventListener('submit', async (event) => {
     navigator.storage.persist().then((persisted) => {
       if (!persisted) syncStatus.textContent = 'Firefox can delete the local data. Allow persistent storage.';
     });
-    location.hash = '#submission';
+    // The same hash again makes no hashchange event.
+    if (location.hash === '#submission') await render();
+    else location.hash = '#submission';
     await sync();
   } catch (error) {
     submissionStatus.textContent = `Setup failed. ${describe(error)}`;

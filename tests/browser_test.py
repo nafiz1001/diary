@@ -79,7 +79,25 @@ class Device:
         self.find(element_id).clear()
         self.find(element_id).send_keys(text)
 
-    def set_up(self):
+    def slow_down_network(self, milliseconds):
+        self.driver.execute_script(
+            "const [delay] = arguments; const original = window.fetch;"
+            "window.fetch = async (...request) => {"
+            "  await new Promise((resolve) => setTimeout(resolve, delay));"
+            "  return original(...request);"
+            "};",
+            milliseconds,
+        )
+
+    def update_route(self, text):
+        self.open("viewer")
+        for row in self.driver.find_elements(By.CSS_SELECTOR, "#viewer-rows tr"):
+            if text in row.text:
+                link = row.find_element(By.LINK_TEXT, "Update")
+                return link.get_attribute("href").split("#")[1]
+        raise AssertionError(f"No row shows {text!r}")
+
+    def fill_setup(self):
         self.wait(lambda: self.find("setup-view").is_displayed())
         for element_id, value in [
             ("bucket-name", "test-bucket"),
@@ -90,6 +108,9 @@ class Device:
         ]:
             self.type(element_id, value)
         self.find("setup-button").click()
+
+    def set_up(self):
+        self.fill_setup()
         self.wait_for_text("sync-status", "Synced.")
 
     def submit(self, text, expected):
@@ -248,6 +269,82 @@ class BrowserTest(unittest.TestCase):
         linux.open("viewer")
         linux.wait(lambda: len(linux.notes()) == 2)
         self.assertEqual(linux.problems(), [])
+
+    def test_setup_from_the_submission_address(self):
+        linux = self.device("linux")
+        linux.driver.execute_script("location.hash = 'submission'")
+        linux.set_up()
+        linux.wait(lambda: linux.find("submission-view").is_displayed())
+        self.assertFalse(linux.find("setup-view").is_displayed())
+        self.assertEqual(linux.find("submission-status").text, "")
+
+    def test_setup_stops_when_only_the_key_file_is_missing(self):
+        linux = self.device("linux")
+        linux.set_up()
+        linux.submit("Invented", "Successfully submitted entry.")
+        self.control(remove="key.json")
+        phone = self.device("phone")
+        phone.fill_setup()
+        phone.wait_for_text("submission-status", "Setup failed.")
+        self.assertNotIn("key.json", self.state()["objects"])
+
+    def test_first_page_has_no_links_to_newer_entries(self):
+        linux = self.device("linux")
+        linux.set_up()
+        linux.submit("Invented one", "Successfully submitted entry.")
+        linux.submit("Invented two", "Successfully submitted entry.")
+        linux.open("viewer?limit=1&offset=0")
+        self.assertFalse(linux.find("latest-link").is_displayed())
+        linux.open("viewer?limit=1&offset=1")
+        self.assertTrue(linux.find("latest-link").is_displayed())
+
+    def test_another_entry_opened_during_a_save(self):
+        linux = self.device("linux")
+        linux.set_up()
+        linux.submit("Invented A", "Successfully submitted entry.")
+        linux.submit("Invented B", "Successfully submitted entry.")
+        route_a = linux.update_route("Invented A")
+        route_b = linux.update_route("Invented B")
+        phone = self.device("phone")
+        phone.set_up()
+        linux.open(route_a)
+        phone.open(route_a)
+        phone.submit("Invented A from the phone", "Successfully updated entry.")
+
+        linux.slow_down_network(1000)
+        linux.type("submission-text", "Invented A from linux")
+        linux.find("submission-button").click()
+        linux.open(route_b)
+        linux.wait_for_text("submission-status", "newer text")
+        self.assertEqual(
+            linux.find("submission-text").get_attribute("value"), "Invented B"
+        )
+        linux.submit("Invented B, updated", "Successfully updated entry.")
+
+        linux.open(route_a)
+        self.assertEqual(
+            linux.find("submission-text").get_attribute("value"),
+            "Invented A from linux",
+        )
+        # The user has not seen the newer text yet, so the save stops again.
+        linux.find("submission-button").click()
+        linux.wait_for_text("other-texts", "Invented A from the phone")
+        linux.find("submission-button").click()
+        linux.wait_for_text("submission-status", "Successfully updated entry.")
+        self.assertEqual(linux.problems(), [])
+
+    def test_text_typed_during_the_upload_continues_the_entry(self):
+        linux = self.device("linux")
+        linux.set_up()
+        linux.slow_down_network(1000)
+        linux.type("submission-text", "Invented")
+        linux.find("submission-button").click()
+        linux.find("submission-text").send_keys(" more")
+        linux.wait_for_text("submission-status", "Successfully submitted entry.")
+        linux.find("submission-button").click()
+        linux.wait(lambda: linux.find("submission-text").get_attribute("value") == "")
+        linux.open("viewer")
+        self.assertEqual(linux.notes(), ["Invented more"])
 
 
 if __name__ == "__main__":

@@ -51,12 +51,20 @@ export function createMemoryStorage() {
   const lastNumbers = new Map();
   let pending;
   const copy = (value) => (value === undefined ? undefined : structuredClone(value));
+  const updateDraft = (key, change) => {
+    const draft = copy(change(copy(drafts.get(key))));
+    if (draft) drafts.set(key, draft);
+    else drafts.delete(key);
+    return copy(draft);
+  };
   return {
     getDraft: async (key) => copy(drafts.get(key)),
-    setDraft: async (key, draft) => { drafts.set(key, copy(draft)); },
-    deleteDraft: async (key) => { drafts.delete(key); },
+    updateDraft: async (key, change) => updateDraft(key, change),
     getPending: async () => copy(pending),
-    setPending: async (value) => { pending = copy(value); },
+    async setPending(value, changeDraft) {
+      pending = copy(value);
+      if (value.draftKey !== null) updateDraft(value.draftKey, changeDraft);
+    },
     listEntries: async () => copy([...entries.values()]),
     getEntry: async (entryId) => copy(entries.get(entryId)),
     getLastNumber: async (deviceId) => lastNumbers.get(deviceId) ?? 0,

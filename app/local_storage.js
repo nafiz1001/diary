@@ -1,5 +1,6 @@
 /** @typedef {import('./types.js').Storage} Storage */
 /** @typedef {import('./types.js').ChangeToApply} ChangeToApply */
+/** @typedef {import('./types.js').DraftChange} DraftChange */
 
 import { mergeRevision } from './entries.js';
 
@@ -22,6 +23,18 @@ function result(request) {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
+}
+
+/**
+ * @param {IDBObjectStore} drafts
+ * @param {string} key
+ * @param {DraftChange} change
+ */
+async function changeDraft(drafts, key, change) {
+  const draft = change(await result(drafts.get(key)));
+  if (draft) await result(drafts.put(draft, key));
+  else await result(drafts.delete(key));
+  return draft;
 }
 
 /** @returns {Promise<IDBDatabase>} */
@@ -83,12 +96,15 @@ export async function openLocalStorage() {
     getSettings: () => read('settings', 'settings'),
     setSettings: (settings) => write('settings', settings, 'settings'),
     getPending: () => read('settings', 'pending'),
-    setPending: (pending) => write('settings', pending, 'pending'),
-    getDraft: (key) => read('drafts', key),
-    setDraft: (key, draft) => write('drafts', draft, key),
-    async deleteDraft(key) {
-      await transact(['drafts'], 'readwrite', (store) => result(store('drafts').delete(key)));
+    async setPending(pending, change) {
+      await transact(['settings', 'drafts'], 'readwrite', async (store) => {
+        store('settings').put(pending, 'pending');
+        if (pending.draftKey !== null) await changeDraft(store('drafts'), pending.draftKey, change);
+      });
     },
+    getDraft: (key) => read('drafts', key),
+    updateDraft: (key, change) =>
+      transact(['drafts'], 'readwrite', (store) => changeDraft(store('drafts'), key, change)),
     listEntries: () => transact(['entries'], 'readonly', (store) => result(store('entries').getAll())),
     getEntry: (entryId) => read('entries', entryId),
     getLastNumber: async (deviceId) => (await read('lastNumbers', deviceId)) ?? 0,

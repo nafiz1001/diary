@@ -31,7 +31,7 @@
  * @typedef {object} Draft
  * @property {string} text
  * @property {string[]} openedRevisionIds The revisions that the user saw when the edit started.
- * @property {string} [entryId] Set when a new-entry draft continues an entry that is already saved.
+ * @property {string} [entryId] The entry that the draft belongs to. Set by the first save.
  */
 
 /**
@@ -52,13 +52,15 @@
  * @property {{ key: string, text: string }} [savedDraft] Deleted only if its text is still this text.
  */
 
+/** @typedef {(draft: Draft | undefined) => Draft | undefined} DraftChange Returns undefined to remove the draft. */
+
 /**
  * @typedef {object} Storage
  * @property {(key: string) => Promise<Draft | undefined>} getDraft
- * @property {(key: string, draft: Draft) => Promise<void>} setDraft
- * @property {(key: string) => Promise<void>} deleteDraft
+ * @property {(key: string, change: DraftChange) => Promise<Draft | undefined>} updateDraft Atomic.
  * @property {() => Promise<PendingChange | undefined>} getPending
- * @property {(pending: PendingChange) => Promise<void>} setPending
+ * @property {(pending: PendingChange, changeDraft: DraftChange) => Promise<void>} setPending Atomic.
+ *   Also changes the draft of the pending change.
  * @property {() => Promise<Entry[]>} listEntries
  * @property {(entryId: string) => Promise<Entry | undefined>} getEntry
  * @property {(deviceId: string) => Promise<number>} getLastNumber
