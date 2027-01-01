@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Diary check</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <style>
+    body { font-family: sans-serif; margin: 1rem; }
+    input { display: block; width: 100%; max-width: 30rem; margin-bottom: 0.5rem; }
+    button { margin: 0 0.5rem 0.5rem 0; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <h1>Diary feasibility check</h1>
+  <p>Use an empty test bucket only.</p>
+  <form id="settings">
+    <label>Region (for example us-west-004) <input id="region" required autocomplete="off"></label>
+    <label>Bucket name <input id="bucketName" required autocomplete="off"></label>
+    <label>Key id <input id="keyId" required autocomplete="off"></label>
+    <label>Application key <input id="secretKey" type="password" required autocomplete="off"></label>
+    <button>Run the checks</button>
+  </form>
+  <button id="runStored">Run again with the stored key</button>
+  <button id="forget">Forget the stored key</button>
+  <pre id="output"></pre>
+  <script type="module" src="check.js"></script>
+</body>
+</html>
