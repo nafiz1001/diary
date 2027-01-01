@@ -76,7 +76,8 @@ backblaze-b2 account clear
 ## Publish
 
 1. On GitHub, open Settings, then Pages. Set the source to "GitHub Actions".
-2. Push to `main`. The workflow `publish_app.yml` publishes only `app/`.
+2. Push to `main`. If `app/` changed, the workflow `publish_app.yml` runs all tests, then publishes only `app/`. If a
+   test fails, it publishes nothing.
 
 ## Set up a device
 
@@ -116,16 +117,19 @@ database.
 2. Run `nix run` to serve the app at <http://localhost:8420/>. This is another origin than the published app, so it
    needs its own setup, and its address in the CORS rule.
 
-Tests:
+Tests (each pull request also runs all of them on GitHub):
 
 ```bash
-node --test 'tests/*.test.mjs'
+# Builds the app files, and runs the unit tests, the type check and the test of the migration script.
+nix flake check --print-build-logs
 ```
 
 ```bash
-python3 -m unittest discover tests
-```
-
-```bash
+# Runs the app in Firefox without a window, against a local test bucket.
 python3 tests/browser_test.py
+```
+
+```bash
+# Runs only the unit tests.
+node --test 'tests/*.test.mjs'
 ```

@@ -48,6 +48,32 @@
         meta.description = "Serve the diary app files on localhost";
       };
 
+      # The Firefox tests are not here, because Firefox does not run reliably in a Nix build.
+      checks.${system} = {
+        app-files = appFiles;
+
+        unit-tests = pkgs.runCommand "diary-unit-tests" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
+          cd ${self}
+          node --test 'tests/*.test.mjs'
+          touch $out
+        '';
+
+        types = pkgs.runCommand "diary-types" { nativeBuildInputs = [ pkgs.typescript ]; } ''
+          cd ${self}
+          tsc --noEmit -p jsconfig.json
+          touch $out
+        '';
+
+        # Remove this after the migration.
+        migration-script =
+          pkgs.runCommand "diary-migration-script" { nativeBuildInputs = [ pkgs.python3 ]; }
+            ''
+              cd ${self}
+              PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover tests
+              touch $out
+            '';
+      };
+
       # Start Claude Code from this shell. Its sandbox cannot use the Nix daemon, so it can only
       # use tools that are already on PATH.
       devShells.${system}.default = pkgs.mkShell {
