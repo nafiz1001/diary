@@ -11,6 +11,9 @@
 
       appFiles = pkgs.runCommand "diary-app-files" { } ''
         cp -r ${./app} $out
+        chmod -R u+w $out
+        # A new version name makes the service worker install the new files.
+        substituteInPlace $out/service_worker.js --replace-fail __APP_VERSION__ "$(basename $out)"
       '';
 
       # Files in the Nix store have the modification time 1970. Caddy then sends no Last-Modified
@@ -56,6 +59,7 @@
           pkgs.nixd
           pkgs.nixfmt
           pkgs.nodejs
+          pkgs.typescript
         ];
       };
     };

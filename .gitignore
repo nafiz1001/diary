@@ -223,3 +223,8 @@ __marimo__/
 *.db
 *.tsv
 *.csv
+
+# Exports hold diary entries. The test fixtures hold invented ones.
+diary*.json
+diary*.md
+!tests/fixtures/*

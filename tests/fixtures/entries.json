@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "entryId": "entry-0",
+      "revisionId": "revision-0",
+      "createdAt": "2025-12-31T23:30:00.000001Z",
+      "changedAt": "2025-12-31T23:30:00.000001Z",
+      "text": "Invented: last entry of the year."
+    },
+    {
+      "entryId": "entry-1",
+      "revisionId": "revision-1",
+      "createdAt": "2026-03-08T06:59:59.500000Z",
+      "changedAt": "2026-03-08T06:59:59.500000Z",
+      "text": "Invented: \"quoted\" words, a | pipe and a \\ backslash."
+    },
+    {
+      "entryId": "entry-2",
+      "revisionId": "revision-2",
+      "createdAt": "2026-03-08T07:00:00.000000Z",
+      "changedAt": "2026-03-08T07:00:00.000000Z",
+      "text": "Invented: first line\nsecond line\r\nthird\tcolumn"
+    },
+    {
+      "entryId": "entry-3",
+      "revisionId": "revision-3",
+      "createdAt": "2026-11-01T05:59:59.999999Z",
+      "changedAt": "2026-11-01T05:59:59.999999Z",
+      "text": "Invented: été, 日記, 🙂"
+    },
+    {
+      "entryId": "entry-4",
+      "revisionId": "revision-4",
+      "createdAt": "2026-11-01T06:00:00.000000Z",
+      "changedAt": "2026-11-01T06:00:00.000000Z",
+      "text": "  Invented: spaces around  "
+    },
+    {
+      "entryId": "entry-5",
+      "revisionId": "revision-5",
+      "createdAt": "2027-01-01T05:00:00.000000Z",
+      "changedAt": "2027-01-01T05:00:00.000000Z",
+      "text": "Invented: midnight in Montreal."
+    }
+  ]
+}
