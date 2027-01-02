@@ -27,17 +27,7 @@
         '';
       };
 
-      python = pkgs.python3.withPackages (pythonPackages: [
-        pythonPackages.selenium
-
-        # The old app. Remove these after the migration.
-        pythonPackages.fastapi
-        pythonPackages.httpx
-        pythonPackages.jinja2
-        pythonPackages.python-multipart
-        pythonPackages.sqlmodel
-        pythonPackages.uvicorn
-      ]);
+      python = pkgs.python3.withPackages (pythonPackages: [ pythonPackages.selenium ]);
     in
     {
       packages.${system}.default = appFiles;
@@ -63,15 +53,6 @@
           tsc --noEmit -p jsconfig.json
           touch $out
         '';
-
-        # Remove this after the migration.
-        migration-script =
-          pkgs.runCommand "diary-migration-script" { nativeBuildInputs = [ pkgs.python3 ]; }
-            ''
-              cd ${self}
-              PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover tests
-              touch $out
-            '';
       };
 
       # Start Claude Code from this shell. Its sandbox cannot use the Nix daemon, so it can only

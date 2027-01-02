@@ -137,17 +137,6 @@ different, because a commit that does not change the app is not published.
 Select Export, then the format `diary.json`, with no date. The file contains readable text, so keep it on an encrypted
 disk. The Import button reads this file and ignores entries that exist.
 
-## Move from the old database
-
-Do this only if you used the earlier version of this app, which kept the entries in an SQLite database.
-
-```bash
-python3 export_sqlite_entries.py sqlite.db diary_entries.json
-```
-
-Import `diary_entries.json` in the app. Compare the entry count and some entries. Then delete the JSON file and the old
-database.
-
 ## Development
 
 You need Nix with flakes, and direnv.
@@ -159,7 +148,7 @@ You need Nix with flakes, and direnv.
 Tests (each pull request also runs all of them on GitHub):
 
 ```bash
-# Builds the app files, and runs the unit tests, the type check and the test of the migration script.
+# Builds the app files, and runs the unit tests and the type check.
 nix flake check --print-build-logs
 ```
 
